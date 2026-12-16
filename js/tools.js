@@ -313,6 +313,9 @@ window.PoE2 = window.PoE2 || {};
       explicitMods: [],
       implicitMods: [],
       bondedMods: [],
+      corrupted: false,
+      mirrored: false,
+      fractured: false,
     };
 
     const nameLines = [];
@@ -341,8 +344,20 @@ window.PoE2 = window.PoE2 || {};
     for (let bIdx = 1; bIdx < blocks.length; bIdx++) {
       for (const rawLine of blocks[bIdx]) {
         if (/^\{.*\}$/.test(rawLine)) continue;
+        if (/^Corrupted$/i.test(rawLine)) {
+          item.corrupted = true;
+          continue;
+        }
+        if (/^Mirrored$/i.test(rawLine)) {
+          item.mirrored = true;
+          continue;
+        }
+        if (/^Fractured Item$/i.test(rawLine)) {
+          item.fractured = true;
+          continue;
+        }
         if (
-          /^(?:Note:|Fractured Item$|Unidentified$|Corrupted$|Mirrored$|Split$|Desecrated$|Synthesised Item$|Requirements:?$|Place into|Can only be|Cannot be)/i.test(
+          /^(?:Note:|Unidentified$|Split$|Desecrated$|Synthesised Item$|Requirements:?$|Place into|Can only be|Cannot be)/i.test(
             rawLine,
           )
         ) {
@@ -647,14 +662,16 @@ window.PoE2 = window.PoE2 || {};
 
   // ===== Tools UI Renderer =====
   let activeToolTab = 'gearAI';
-  let aiSubMode = 'inspect'; // 'inspect' | 'compare' | 'wardrobe'
+  let aiSubMode = 'inspect'; // 'inspect' | 'ideal' | 'compare' | 'wardrobe'
   let bowSim = { quality20: false, runes: 'none' };
-  let itemInputs = { inspect: '', cmpA: '', cmpB: '', loot: '', inspectSlot: 'auto' };
+  let alchemySim = { quality: false, rune: false, exalt: false };
+  let itemInputs = { inspect: '', cmpA: '', cmpB: '', loot: '', inspectSlot: 'auto', idealSlot: 'bow', idealStage: 'auto' };
 
-  function openGearAI(mode = 'inspect', prefillA = null) {
+  function openGearAI(mode = 'inspect', prefillA = null, idealSlot = null) {
     activeToolTab = 'gearAI';
     aiSubMode = mode;
     if (prefillA != null) itemInputs.cmpA = prefillA;
+    if (idealSlot != null) itemInputs.idealSlot = idealSlot;
     if (typeof openPanel === 'function') openPanel('tools');
     renderToolsPage();
   }
@@ -688,14 +705,133 @@ window.PoE2 = window.PoE2 || {};
     const subBar = `
       <div class="subModeBar" id="aiModeBar">
         <button type="button" data-aimode="inspect" aria-pressed="${aiSubMode === 'inspect'}">Рентген 1 вещи</button>
+        <button type="button" data-aimode="ideal" aria-pressed="${aiSubMode === 'ideal'}">Эталон локации (100/100 + Торговля)</button>
         <button type="button" data-aimode="compare" aria-pressed="${aiSubMode === 'compare'}">Сравнить 2 вещи (любой слот)</button>
         <button type="button" data-aimode="wardrobe" aria-pressed="${aiSubMode === 'wardrobe'}">Примерочная · Аудит (${equippedCount}/${AI.SLOTS.length})</button>
       </div>
     `;
 
     if (aiSubMode === 'inspect') return subBar + renderInspectSubTab();
+    if (aiSubMode === 'ideal') return subBar + renderIdealSubTab();
     if (aiSubMode === 'compare') return subBar + renderCompareSubTab();
     return subBar + renderWardrobeSubTab();
+  }
+
+  function renderIdealSubTab() {
+    const AI = window.PoE2.gearAI;
+    const IG = window.PoE2.idealGear;
+    if (!IG) return '<p class="note warn">Модуль ideal-gear.js не загружен.</p>';
+
+    const est = IG.estimateCurrentIlvl();
+    const slotChoices = AI.SLOTS.filter((s) => s.id !== 'ring2');
+    const ideal = IG.generateIdealItem(itemInputs.idealSlot, itemInputs.idealStage);
+    const ev = AI.evaluateBuildFit(ideal.rawText, ideal.slotId);
+
+    const renderFilterTable = (rows) =>
+      `<table><tbody>${rows
+        .map(
+          (r) =>
+            `<tr><td><button type="button" class="copyGem" data-copy="${escapeHtml(r.field)}" title="Копировать название для поиска в Trade Market">${escapeHtml(r.field)}</button></td><td><b>${escapeHtml(r.min)}</b><br><small>${escapeHtml(r.note)}</small></td></tr>`,
+        )
+        .join('')}</tbody></table>`;
+
+    return `
+      <div class="calcCard">
+        <div class="rbar">
+          <div>
+            <h3>Эталон 100/100 и фильтры для PoE 2 Trade Market</h3>
+            <p class="smallGuide" style="margin:0">Генерирует максимально реалистичный предмет по тирам <b>Item Level</b> твоей текущей локации (или выбранного этапа) и точные пороги для поиска в магазине.</p>
+          </div>
+          <select id="idealStageSel" aria-label="Этап / локация">
+            ${IG.STAGE_PRESETS.map(
+              (p) =>
+                `<option value="${p.id}" ${itemInputs.idealStage === p.id ? 'selected' : ''}>${p.id === 'auto' ? `Авто: ${est.stageLabel}` : p.label}</option>`,
+            ).join('')}
+          </select>
+        </div>
+
+        <div class="slotPillBar" id="idealSlotBar">
+          ${slotChoices
+            .map(
+              (s) =>
+                `<button type="button" data-islot="${s.id}" aria-pressed="${itemInputs.idealSlot === s.id}">${s.id === 'ring1' ? 'Ring' : s.label}</button>`,
+            )
+            .join('')}
+        </div>
+
+        <div class="poeItemCard">
+          <div class="poeItemHead">
+            <div class="gradeOrb ${ev.tone}">${ev.grade}<small>${ev.score}/100</small></div>
+            <div style="flex:1;min-width:210px">
+              <div class="bar">
+                <span class="badge gold">${ideal.stageLabel}</span>
+                <span class="badge">ilvl ${ideal.ilvl}</span>
+                ${ideal.reqLvl ? `<span class="badge">Req Lv ${ideal.reqLvl}${ideal.reqDex ? ` · ${ideal.reqDex} Dex` : ''}</span>` : ''}
+              </div>
+              <h3 style="margin:5px 0 2px;color:#ffe29b">${escapeHtml(ideal.baseName)} <small style="color:#a9c4d8">(${ideal.slotLabel})</small></h3>
+              <small>${ideal.quality ? `Quality +${ideal.quality}% · ` : ''}${ideal.sockets ? `${ideal.sockets} Socket(s) · ` : ''}${ideal.runeAdvice}</small>
+            </div>
+          </div>
+
+          ${
+            ev.metrics.length
+              ? `<div class="treeSummaryGrid" style="margin:10px 0">${ev.metrics
+                  .map(([k, v]) => `<div class="statCard"><small>${k}</small><b>${escapeHtml(v)}</b></div>`)
+                  .join('')}</div>`
+              : ''
+          }
+
+          <div class="calcGrid" style="margin:10px 0">
+            <div class="affixBox">
+              <div class="label" style="margin-bottom:6px">Префиксы (3 цели)</div>
+              ${ideal.prefixes
+                .map((p) => `<div class="affixLine"><b>${escapeHtml(p.mod)}</b><span class="badge">${escapeHtml(p.tier)}</span></div>`)
+                .join('')}
+            </div>
+            <div class="affixBox">
+              <div class="label" style="margin-bottom:6px">Суффиксы (3 цели)</div>
+              ${ideal.suffixes
+                .map((s) => `<div class="affixLine"><b>${escapeHtml(s.mod)}</b><span class="badge">${escapeHtml(s.tier)}</span></div>`)
+                .join('')}
+            </div>
+          </div>
+
+          ${
+            ideal.implicits.length
+              ? `<p class="smallGuide" style="margin:4px 0"><b>Implicit / Руны / Enchant:</b> ${ideal.implicits.map(escapeHtml).join(' · ')}</p>`
+              : ''
+          }
+          ${ideal.anointAdvice ? `<p class="smallGuide" style="margin:4px 0"><b>Anoint:</b> ${escapeHtml(ideal.anointAdvice)}</p>` : ''}
+
+          <div class="bar" style="margin-top:12px">
+            <button type="button" class="primary smallbtn" id="cmpWithIdeal">Сравнить с моей вещью →</button>
+            <button type="button" class="smallbtn" id="inspectIdeal">Проверить эталон в Рентгене</button>
+            <button type="button" class="smallbtn" data-copy="${escapeHtml(ideal.rawText)}">Копировать текст эталона</button>
+            <a class="smallbtn tradeLinkBtn" href="https://www.pathofexile.com/trade2/search/poe2" target="_blank" rel="noopener">Открыть Trade Market ↗</a>
+          </div>
+        </div>
+
+        <h3 style="margin-top:16px">Что вбить в Trade Market (нажми на название стата для копирования)</h3>
+        <div class="tradeFilterGrid">
+          <div class="calcCard" style="background:#0d1924">
+            <div class="rbar">
+              <h3 style="margin:0;color:var(--ice)">🎯 Бюджет · 80–85/100</h3>
+              <span class="badge">Быстро и дёшево</span>
+            </div>
+            <p class="smallGuide" style="margin:5px 0 8px">Надёжный апгрейд для комфортного прохождения без переплаты.</p>
+            ${renderFilterTable(ideal.tradeFilters.budget)}
+          </div>
+          <div class="calcCard" style="background:#141f27;border-color:#53452c">
+            <div class="rbar">
+              <h3 style="margin:0;color:var(--amber)">👑 Эталон · 95–100/100</h3>
+              <span class="badge gold">Макс. тиры ilvl ${ideal.ilvl}</span>
+            </div>
+            <p class="smallGuide" style="margin:5px 0 8px">Потолок того, что может выпасть или быть скрафчено на этом этапе.</p>
+            ${renderFilterTable(ideal.tradeFilters.ideal)}
+          </div>
+        </div>
+      </div>
+    `;
   }
 
   function renderInspectSubTab() {
@@ -718,6 +854,10 @@ window.PoE2 = window.PoE2 || {};
       const compareBtn =
         equippedInSlot && equippedInSlot.trim() !== res.item.raw
           ? `<button type="button" class="smallbtn" id="compareWithEquipped">Сравнить с текущей вещью в слоте →</button>`
+          : '';
+      const idealBtn =
+        res.slot !== 'unknown'
+          ? `<button type="button" class="smallbtn" id="showIdealForSlot" data-show-ideal="${res.slot === 'ring2' ? 'ring1' : res.slot}">Эталон 100/100 для слота →</button>`
           : '';
 
       const metricsHtml = res.metrics.length
@@ -754,6 +894,57 @@ window.PoE2 = window.PoE2 || {};
         ? `<div class="note ${res.triage.tone === 'ok' ? 'ok' : ''}" style="margin-top:10px"><b>Утилизация / Триаж:</b> <span class="badge ${res.triage.tone}">${res.triage.verdict}</span><br><small>${res.triage.detail}</small></div>`
         : '';
 
+      const alch = window.PoE2.alchemy?.analyzeCrafting(res, slotOverride, alchemySim);
+      let alchemyHtml = '';
+      if (alch) {
+        const simActive = alchemySim.quality || alchemySim.rune || alchemySim.exalt;
+        const simDelta = alch.simulatedEval.score - res.score;
+        const hasCheapSim = alch.steps.some((s) => s.simulatable && s.tier === 'cheap');
+        const simBarHtml = simActive
+          ? `<div class="alchemySimBar">
+              <span><b>Симуляция алхимии:</b> ${res.score} (${res.grade}) → <b class="deltaPos">${alch.simulatedEval.score}/100 (${alch.simulatedEval.grade})</b> ${simDelta > 0 ? `<span class="deltaPos">(+${simDelta})</span>` : ''}</span>
+              <div class="scoreTrack"><div class="scoreFill ${alch.simulatedEval.tone}" style="width:${alch.simulatedEval.score}%"></div></div>
+            </div>`
+          : '';
+        const stepsHtml = alch.steps.length
+          ? `<div class="alchemySteps">${alch.steps
+              .map((st) => {
+                const badgeCls =
+                  st.tier === 'cheap' ? 'ok' : st.tier === 'medium' ? 'gold' : st.tier === 'stop' ? 'warn' : '';
+                const deltaTag =
+                  st.delta != null && st.delta > 0 ? `<span class="badge ok">+${st.delta} балл.</span>` : '';
+                const toggleHtml = st.simulatable
+                  ? `<label class="alchCheck"><input type="checkbox" data-alch-sim="${st.id}" ${st.checked ? 'checked' : ''}> Симулировать</label>`
+                  : '';
+                return `<div class="alchemyStep ${st.tier}">
+                  <div style="flex:1;min-width:180px">
+                    <div class="bar"><span class="badge ${badgeCls}">${st.tierLabel}</span> <b>${escapeHtml(st.title)}</b> ${deltaTag}</div>
+                    <small>${escapeHtml(st.detail)}</small>
+                  </div>
+                  ${toggleHtml}
+                </div>`;
+              })
+              .join('')}</div>`
+          : '';
+        alchemyHtml = `
+          <div class="alchemyCard">
+            <div class="rbar">
+              <h3 style="margin:0;color:var(--amber)">⚗️ Алхимия предмета (от дешёвого к дорогому)</h3>
+              <div class="bar">
+                ${hasCheapSim ? `<button type="button" class="smallbtn" id="alchApplyCheap">Применить дешёвые</button>` : ''}
+                ${simActive ? `<button type="button" class="smallbtn" id="alchResetSim">Сбросить</button>` : ''}
+              </div>
+            </div>
+            <div class="note ${alch.verdict.tone === 'ok' ? 'ok' : alch.verdict.tone === 'warn' ? 'warn' : ''}" style="margin:10px 0">
+              <b>${escapeHtml(alch.verdict.title)}</b><br>
+              <small>${escapeHtml(alch.verdict.summary)}</small>
+            </div>
+            ${simBarHtml}
+            ${stepsHtml}
+          </div>
+        `;
+      }
+
       resultHtml = `
         <div class="fitHeader">
           <div class="gradeOrb ${res.tone}">${res.grade}<small>${res.score}/100</small></div>
@@ -766,9 +957,10 @@ window.PoE2 = window.PoE2 || {};
             <h3 style="margin:5px 0 2px;color:#fff5e6">${escapeHtml(res.item.name)}${res.item.baseType && res.item.baseType !== res.item.name ? ` <small>· ${escapeHtml(res.item.baseType)}</small>` : ''}</h3>
             <div class="scoreTrack"><div class="scoreFill ${res.tone}" style="width:${res.score}%"></div></div>
           </div>
-          <div class="bar">${equipOptions}${compareBtn}</div>
+          <div class="bar">${equipOptions}${compareBtn}${idealBtn}</div>
         </div>
         ${metricsHtml}
+        ${alchemyHtml}
         ${synHtml}
         ${xrayHtml}
         ${advHtml}
@@ -790,13 +982,14 @@ window.PoE2 = window.PoE2 || {};
         </div>
         <div class="sampleChips" id="sampleChipBar">
           <small>Примеры:</small>
+          <button type="button" data-sample="bowDraft">Заготовка Bow (4 мода)</button>
+          <button type="button" data-sample="magicBoots">Синие Boots (25% MS)</button>
           <button type="button" data-sample="boots">Boots (25% MS)</button>
           <button type="button" data-sample="helmet">ES Helmet (Hybrid)</button>
           <button type="button" data-sample="body">Body (Evasion+Spirit)</button>
           <button type="button" data-sample="amulet">Amulet (+2 Proj)</button>
           <button type="button" data-sample="jewel">Sapphire (Mana/Kill)</button>
           <button type="button" data-sample="quiver">Quiver</button>
-          <button type="button" data-sample="bowB">Dualstring Bow</button>
           <button type="button" data-sample="badBoots">Мусорные Boots</button>
         </div>
         <textarea id="inspectBox" rows="5" placeholder="Ctrl+C на любой вещи в PoE 2 → Ctrl+V сюда…">${escapeHtml(itemInputs.inspect)}</textarea>
@@ -1092,6 +1285,7 @@ window.PoE2 = window.PoE2 || {};
       if (box) {
         box.oninput = () => {
           itemInputs[key] = box.value;
+          if (key === 'inspect') alchemySim = { quality: false, rune: false, exalt: false };
           renderToolsPage();
           const fresh = el(id);
           if (fresh) {
@@ -1124,11 +1318,35 @@ window.PoE2 = window.PoE2 || {};
     if (sampleBar) {
       sampleBar.onclick = (e) => {
         const btn = e.target.closest('[data-sample]');
-        if (btn && AI.SAMPLES[btn.dataset.sample]) {
-          itemInputs.inspect = AI.SAMPLES[btn.dataset.sample];
+        const allSamples = Object.assign({}, AI.SAMPLES, window.PoE2.alchemy?.CRAFT_SAMPLES || {});
+        if (btn && allSamples[btn.dataset.sample]) {
+          itemInputs.inspect = allSamples[btn.dataset.sample];
           itemInputs.inspectSlot = 'auto';
+          alchemySim = { quality: false, rune: false, exalt: false };
           renderToolsPage();
         }
+      };
+    }
+
+    document.querySelectorAll('[data-alch-sim]').forEach((cb) => {
+      cb.onchange = () => {
+        alchemySim[cb.dataset.alchSim] = cb.checked;
+        renderToolsPage();
+      };
+    });
+    const alchCheap = el('alchApplyCheap');
+    if (alchCheap) {
+      alchCheap.onclick = () => {
+        alchemySim.quality = true;
+        alchemySim.rune = true;
+        renderToolsPage();
+      };
+    }
+    const alchReset = el('alchResetSim');
+    if (alchReset) {
+      alchReset.onclick = () => {
+        alchemySim = { quality: false, rune: false, exalt: false };
+        renderToolsPage();
       };
     }
 
@@ -1153,6 +1371,56 @@ window.PoE2 = window.PoE2 || {};
           aiSubMode = 'compare';
           renderToolsPage();
         }
+      };
+    }
+
+    const showIdealBtn = el('showIdealForSlot');
+    if (showIdealBtn) {
+      showIdealBtn.onclick = () => {
+        itemInputs.idealSlot = showIdealBtn.dataset.showIdeal;
+        aiSubMode = 'ideal';
+        renderToolsPage();
+      };
+    }
+
+    const idealStageSel = el('idealStageSel');
+    if (idealStageSel) {
+      idealStageSel.onchange = () => {
+        itemInputs.idealStage = idealStageSel.value;
+        renderToolsPage();
+      };
+    }
+
+    const idealSlotBar = el('idealSlotBar');
+    if (idealSlotBar) {
+      idealSlotBar.onclick = (e) => {
+        const btn = e.target.closest('[data-islot]');
+        if (btn) {
+          itemInputs.idealSlot = btn.dataset.islot;
+          renderToolsPage();
+        }
+      };
+    }
+
+    const cmpWithIdeal = el('cmpWithIdeal');
+    if (cmpWithIdeal) {
+      cmpWithIdeal.onclick = () => {
+        const ideal = window.PoE2.idealGear.generateIdealItem(itemInputs.idealSlot, itemInputs.idealStage);
+        itemInputs.cmpA = state.wardrobe?.[itemInputs.idealSlot] || '';
+        itemInputs.cmpB = ideal.rawText;
+        aiSubMode = 'compare';
+        renderToolsPage();
+      };
+    }
+
+    const inspectIdeal = el('inspectIdeal');
+    if (inspectIdeal) {
+      inspectIdeal.onclick = () => {
+        const ideal = window.PoE2.idealGear.generateIdealItem(itemInputs.idealSlot, itemInputs.idealStage);
+        itemInputs.inspect = ideal.rawText;
+        itemInputs.inspectSlot = ideal.slotId;
+        aiSubMode = 'inspect';
+        renderToolsPage();
       };
     }
 

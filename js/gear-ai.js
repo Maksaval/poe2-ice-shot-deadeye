@@ -322,24 +322,26 @@ window.PoE2 = window.PoE2 || {};
     const advice = [];
     const metrics = [];
 
-    // Helper for life / resistance scaling by phase
-    const lifeTarget = ctx.phase === 'campaign' ? Math.max(30, ctx.lvl * 1.4) : 90;
+    // Helper for life / resistance scaling by phase & ilvl
+    const lifeTarget = ctx.phase === 'campaign' ? Math.max(22, ctx.lvl * 1.35) : 95;
+    const resTierMax =
+      ctx.lvl < 14 ? 10 : ctx.lvl < 26 ? 15 : ctx.lvl < 38 ? 20 : ctx.lvl < 50 ? 25 : ctx.lvl < 65 ? 30 : 35;
     const resScore = () => {
       let pts = 0;
       const matchedGaps = [];
       if (item.fireRes > 0) {
         const bonus = ctx.needFire > 0 ? 1.35 : 0.7;
-        pts += Math.min(22, (item.fireRes / 35) * 14 * bonus);
+        pts += Math.min(22, (item.fireRes / resTierMax) * 14 * bonus);
         if (ctx.needFire > 0) matchedGaps.push(`+${item.fireRes}% Fire`);
       }
       if (item.coldRes > 0) {
         const bonus = ctx.needCold > 0 ? 1.35 : 0.7;
-        pts += Math.min(22, (item.coldRes / 35) * 14 * bonus);
+        pts += Math.min(22, (item.coldRes / resTierMax) * 14 * bonus);
         if (ctx.needCold > 0) matchedGaps.push(`+${item.coldRes}% Cold`);
       }
       if (item.lightRes > 0) {
         const bonus = ctx.needLight > 0 ? 1.35 : 0.7;
-        pts += Math.min(22, (item.lightRes / 35) * 14 * bonus);
+        pts += Math.min(22, (item.lightRes / resTierMax) * 14 * bonus);
         if (ctx.needLight > 0) matchedGaps.push(`+${item.lightRes}% Lightning`);
       }
       if (item.chaosRes > 0) {
@@ -353,22 +355,23 @@ window.PoE2 = window.PoE2 || {};
       return Math.min(34, pts);
     };
 
+    const attrTierMax = ctx.lvl < 15 ? 8 : ctx.lvl < 30 ? 12 : ctx.lvl < 45 ? 16 : 24;
     const attrScore = () => {
       let pts = 0;
       const hits = [];
       if (item.dex > 0) {
-        pts += Math.min(12, (item.dex / 25) * (ctx.needDex ? 12 : 6));
+        pts += Math.min(12, (item.dex / attrTierMax) * (ctx.needDex ? 12 : 6));
         if (ctx.needDex) hits.push(`+${item.dex} Dex (закрывает нехватку!)`);
         if (ctx.tree.flags.falconTechnique && item.dex >= 20) {
           synergies.push(`Falcon Technique: +${item.dex} Dex даёт до +${Math.floor(item.dex / 20)}% Attack Speed.`);
         }
       }
       if (item.int > 0) {
-        pts += Math.min(14, (item.int / 22) * (ctx.needInt ? 14 : 6));
+        pts += Math.min(14, (item.int / attrTierMax) * (ctx.needInt ? 14 : 7));
         if (ctx.needInt) hits.push(`+${item.int} Int (нужно под Freezing Mark / Herald!)`);
       }
       if (item.str > 0) {
-        pts += Math.min(12, (item.str / 20) * (ctx.needStr ? 12 : 5));
+        pts += Math.min(12, (item.str / attrTierMax) * (ctx.needStr ? 12 : 6));
         if (ctx.needStr) hits.push(`+${item.str} Str (расширяет Red Support Capacity!)`);
       }
       if (hits.length) synergies.push(`Полезные атрибуты: ${hits.join(' · ')}.`);
@@ -384,7 +387,8 @@ window.PoE2 = window.PoE2 || {};
           ctx.lvl < 15 ? 45 : ctx.lvl < 30 ? 95 : ctx.lvl < 50 ? 185 : ctx.lvl < 65 ? 290 : ctx.lvl < 80 ? 440 : 620;
         const dpsRatio = ev.totalDPS / expectedDps;
         const coldShare = ev.totalDPS > 0 ? ev.coldSynergyDPS / ev.totalDPS : 0;
-        score = 18 + Math.min(48, dpsRatio * 36) + coldShare * 16 + item.projLevels * 9 + item.extraArrow * 12;
+        const earlyBowBonus = ctx.lvl < 28 ? 10 : 0;
+        score = 18 + earlyBowBonus + Math.min(48, dpsRatio * 36) + coldShare * 16 + item.projLevels * 9 + item.extraArrow * 12;
         metrics.push(
           ['Total DPS', ev.totalDPS.toFixed(1)],
           ['Ice Shot Synergy', ev.coldSynergyDPS.toFixed(1)],
@@ -419,7 +423,7 @@ window.PoE2 = window.PoE2 || {};
         }
       }
     } else if (slot === 'boots') {
-      const targetMs = ctx.lvl < 25 ? 15 : ctx.lvl < 60 ? 20 : 30;
+      const targetMs = ctx.lvl < 15 ? 10 : ctx.lvl < 30 ? 15 : ctx.lvl < 40 ? 20 : ctx.lvl < 55 ? 25 : 30;
       const msPts = item.moveSpeedPct >= targetMs ? 44 : (item.moveSpeedPct / targetMs) * 36;
       const lifePts = Math.min(20, (item.life / lifeTarget) * 16);
       const defPts =
@@ -473,9 +477,9 @@ window.PoE2 = window.PoE2 || {};
       const esTarget = ctx.lvl >= 90 ? 350 : 250;
       const defPts = wantHybridEs
         ? Math.min(42, (item.es / esTarget) * 38) + Math.min(10, item.evasion / 60)
-        : Math.min(22, (item.evasion / Math.max(80, ctx.lvl * 5)) * 18) + Math.min(12, item.es / 30);
-      const lifePts = Math.min(20, (item.life / lifeTarget) * 16);
-      score = 10 + defPts + lifePts + resScore() * 0.9 + attrScore() * 0.5;
+        : Math.min(30, (item.evasion / Math.max(60, ctx.lvl * 5)) * 26) + Math.min(12, item.es / 30);
+      const lifePts = Math.min(22, (item.life / lifeTarget) * 18);
+      score = 10 + defPts + lifePts + resScore() * 0.9 + attrScore() * 0.6;
       metrics.push(
         ['Energy Shield', `${item.es}${wantHybridEs ? ` (цель ${esTarget}+)` : ''}`],
         ['Evasion Rating', `${item.evasion}`],
@@ -493,7 +497,7 @@ window.PoE2 = window.PoE2 || {};
       }
     } else if (slot === 'gloves') {
       const flatDmg = item.addedPhysAvg * 1.15 + item.addedColdAvg + (item.addedFireAvg + item.addedLightAvg) * 0.65;
-      const flatTarget = ctx.lvl < 30 ? 10 : ctx.lvl < 65 ? 20 : 32;
+      const flatTarget = ctx.lvl < 15 ? 5 : ctx.lvl < 30 ? 11 : ctx.lvl < 65 ? 20 : 32;
       const dmgPts = Math.min(34, (flatDmg / flatTarget) * 28) + Math.min(16, item.attackSpeedPct * 1.2);
       const lifePts = Math.min(18, (item.life / lifeTarget) * 15);
       score = 10 + dmgPts + lifePts + resScore() * 0.8 + attrScore() * 0.5;
@@ -506,7 +510,7 @@ window.PoE2 = window.PoE2 || {};
       if (flatDmg === 0) advice.push('На Gloves очень ценны Adds Physical или Cold Damage to Attacks + Attack Speed.');
     } else if (slot === 'ring1' || slot === 'ring2') {
       const flatDmg = item.addedPhysAvg * 1.15 + item.addedColdAvg + (item.addedFireAvg + item.addedLightAvg) * 0.65;
-      const flatTarget = ctx.lvl < 30 ? 10 : ctx.lvl < 65 ? 18 : 28;
+      const flatTarget = ctx.lvl < 15 ? 5 : ctx.lvl < 30 ? 10 : ctx.lvl < 65 ? 18 : 28;
       const dmgPts = Math.min(32, (flatDmg / flatTarget) * 26) + Math.min(10, (item.coldDmgPct + item.eleAttackDmgPct) * 0.3);
       const lifePts = Math.min(16, (item.life / lifeTarget) * 14);
       score = 10 + dmgPts + lifePts + resScore() + attrScore() * 0.7;
@@ -520,8 +524,9 @@ window.PoE2 = window.PoE2 || {};
     } else if (slot === 'amulet') {
       const lvlPts = Math.min(34, item.projLevels * 17);
       const spiritPts = item.spirit > 0 ? Math.min(26, item.spirit * 0.65) : 0;
-      const lifePts = Math.min(14, (item.life / lifeTarget) * 12);
-      score = 10 + lvlPts + spiritPts + lifePts + attrScore() * 1.15 + resScore() * 0.7;
+      const lifePts = Math.min(18, (item.life / lifeTarget) * 14);
+      const earlyAmmyBonus = ctx.lvl < 16 ? 26 : ctx.lvl < 35 ? 14 : 0;
+      score = 10 + earlyAmmyBonus + lvlPts + spiritPts + lifePts + attrScore() * 1.25 + resScore() * 0.85;
       metrics.push(
         ['+Projectile Levels', item.projLevels ? `+${item.projLevels}` : '—'],
         ['+Spirit', item.spirit ? `+${item.spirit}` : '—'],
@@ -535,7 +540,7 @@ window.PoE2 = window.PoE2 || {};
       }
     } else if (slot === 'belt') {
       const lifePts = Math.min(28, (item.life / lifeTarget) * 22);
-      const charmPts = item.charmSlots >= 3 ? 20 : item.charmSlots === 2 ? 12 : 4;
+      const charmPts = ctx.lvl < 40 ? 16 : item.charmSlots >= 3 ? 20 : item.charmSlots === 2 ? 14 : 4;
       const strPts = Math.min(14, item.str * 0.5);
       const isHH = /headhunter/i.test(item.name);
       score = isHH ? 92 : 8 + lifePts + charmPts + strPts + resScore();

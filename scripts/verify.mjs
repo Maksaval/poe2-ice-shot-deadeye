@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const jsDir = path.join(root, 'js');
 
-const files = ['icons.js', 'tree-data.js', 'data.js', 'storage.js', 'tools.js', 'gear-ai.js', 'passives.js', 'build.js', 'campaign.js', 'app.js'];
+const files = ['icons.js', 'tree-data.js', 'data.js', 'storage.js', 'tools.js', 'gear-ai.js', 'ideal-gear.js', 'alchemy.js', 'passives.js', 'build.js', 'campaign.js', 'app.js'];
 
 // 1. Check syntax of every JS file via vm.Script
 for (const f of files) {
@@ -41,12 +41,12 @@ const sandbox = {
 sandbox.window = sandbox;
 vm.createContext(sandbox);
 
-for (const f of ['icons.js', 'tree-data.js', 'data.js', 'storage.js', 'tools.js', 'gear-ai.js']) {
+for (const f of ['icons.js', 'tree-data.js', 'data.js', 'storage.js', 'tools.js', 'gear-ai.js', 'ideal-gear.js', 'alchemy.js']) {
   const code = fs.readFileSync(path.join(jsDir, f), 'utf8');
   vm.runInContext(code, sandbox, { filename: f });
 }
 
-const { treeGraph, treeBlocks, build, storage, tools, gearAI } = sandbox.PoE2;
+const { treeGraph, treeBlocks, build, storage, tools, gearAI, idealGear, alchemy } = sandbox.PoE2;
 
 // 3. Passive Tree graph connectivity & block coverage
 for (let m = 0; m < 2; m++) {
@@ -263,6 +263,53 @@ assert.equal(bowShopFit.item.localPhysPct, bowInvFit.item.localPhysPct);
 assert.equal(bowShopFit.item.addedColdAvg, bowInvFit.item.addedColdAvg);
 
 console.log('✓ Universal Gear AI (Mod X-Ray, synergies, Spirit breakpoints, Shop vs Inventory parity & A/B comparator) verified');
+
+// 6d. Ideal Gear Generator & Trade Market Filters across Acts & Endgame
+const idealSlots = ['bow', 'quiver', 'boots', 'body', 'helmet', 'gloves', 'ring1', 'amulet', 'belt', 'flaskLife', 'charm', 'jewel'];
+for (const [lvl, preset] of [
+  [12, 'act1'],
+  [40, 'act3'],
+  [64, 'act6'],
+  [90, 'hybrid'],
+]) {
+  storage.state.lvl = lvl;
+  for (const s of idealSlots) {
+    const ideal = idealGear.generateIdealItem(s, preset);
+    assert.ok(ideal.rawText.includes('Item Class:'), `Ideal ${s} @ ${preset} must emit PoE2 item text`);
+    assert.ok(ideal.tradeFilters.budget.length > 0, `Ideal ${s} @ ${preset} needs budget trade filters`);
+    assert.ok(ideal.tradeFilters.ideal.length > 0, `Ideal ${s} @ ${preset} needs ideal trade filters`);
+    const ev = gearAI.evaluateBuildFit(ideal.rawText, s);
+    assert.equal(ev.deadMods, 0, `Ideal ${s} @ ${preset} must have 0 dead mods`);
+    assert.ok(ev.score >= 85, `Ideal ${s} @ ${preset} should score >= 85, got ${ev.score}`);
+  }
+}
+console.log('✓ Ideal Gear (100/100) & Trade Market Filters verified across Act 1, Act 3, Act 6 & Hybrid Endgame');
+
+// 6e. Alchemy / Crafting Simulator tests
+storage.state.lvl = 40;
+const bowAlch = alchemy.analyzeCrafting(alchemy.CRAFT_SAMPLES.bowDraft, null, { quality: true, rune: true, exalt: true });
+assert.equal(bowAlch.verdict.code, 'craft_high', `4-mod Dualstring Bow should have high craft potential, got ${bowAlch.verdict.code}`);
+assert.ok(bowAlch.guaranteedEval.score > bowAlch.baseEval.score, 'Quality + Runes should increase bow score');
+assert.ok(bowAlch.potentialEval.score > bowAlch.guaranteedEval.score, 'Open Exalted slots should increase potential bow score');
+assert.equal(bowAlch.steps[0].id, 'quality', 'Cheapest step (Quality) should come first');
+assert.equal(bowAlch.steps[1].id, 'rune', 'Second cheap step (Sockets + Rune) should come second');
+
+const magicAlch = alchemy.analyzeCrafting(alchemy.CRAFT_SAMPLES.magicBoots);
+assert.ok(magicAlch.steps.some((s) => s.id === 'augment'), '1-mod Magic Boots must recommend Augmentation');
+assert.ok(magicAlch.steps.some((s) => s.id === 'regal'), 'Magic 25% MS Boots must recommend Regal / Greater Essence');
+
+const trashAlch = alchemy.analyzeCrafting(gearAI.SAMPLES.badBoots);
+assert.equal(trashAlch.verdict.code, 'sell_or_salvage', 'Trash Armour+Spell boots must trigger hard STOP sell/salvage');
+
+const corruptedBow = alchemy.CRAFT_SAMPLES.bowDraft + '\n--------\nCorrupted';
+const corrAlch = alchemy.analyzeCrafting(corruptedBow);
+assert.equal(corrAlch.baseEval.item.corrupted, true);
+assert.equal(corrAlch.verdict.code, 'sell_or_salvage', 'Corrupted items must trigger hard STOP');
+
+storage.state.lvl = 33;
+const bloodHandAlch = alchemy.analyzeCrafting(shopGloves);
+assert.ok(bloodHandAlch.steps.some((s) => s.id === 'no_chaos'), '6-mod mid gloves must warn not to waste Chaos Orb');
+console.log('✓ Alchemy / Crafting Simulator (cheap→expensive ladder, live simulation & STOP verdicts) verified');
 
 // 7. Legacy v1 Save JSON migration test
 const v1Save = JSON.stringify({

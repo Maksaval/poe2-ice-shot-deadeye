@@ -1,0 +1,684 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Ice Shot Deadeye · Path of Exile 2 (2.0)</title>
+    <link rel="icon" href="assets/sigil.svg" />
+    <link rel="preload" href="assets/ranger.webp" as="image" />
+    <link rel="stylesheet" href="css/guide.css" />
+    <link rel="stylesheet" href="css/interface.css" />
+    <script defer src="js/icons.js"></script>
+    <script defer src="js/tree-data.js"></script>
+    <script defer src="js/data.js"></script>
+    <script defer src="js/storage.js"></script>
+    <script defer src="js/tools.js"></script>
+    <script defer src="js/gear-ai.js"></script>
+    <script defer src="js/passives.js"></script>
+    <script defer src="js/build.js"></script>
+    <script defer src="js/campaign.js"></script>
+    <script defer src="js/app.js"></script>
+  </head>
+  <body>
+    <div id="mobileBar">
+      <button id="openNav" aria-label="Меню" aria-expanded="false" data-icon="menu"></button>
+      <b id="mobTitle">Campaign</b>
+      <div class="bar" style="gap: 6px">
+        <button id="mobSearch" aria-label="Поиск" data-icon="search"></button>
+        <button id="mobLevel">Level 1</button>
+      </div>
+    </div>
+    <button id="shade" hidden aria-label="Закрыть меню"></button>
+    <aside id="sidebar">
+      <div class="identity">
+        <img src="assets/sigil.svg" width="42" height="48" alt="" />
+        <div>
+          Path of Exile
+          <span>II</span>
+          <small>COMPANION　/　2.0</small>
+        </div>
+      </div>
+      <div class="sideTools">
+        <button id="searchBtn" data-icon="search" title="Глобальный поиск (Ctrl+K)">
+          Поиск <span class="kbd">Ctrl+K</span>
+        </button>
+        <button id="hudBtn" data-icon="hud" aria-pressed="false" title="Компактный режим второго монитора">HUD</button>
+        <button id="keysBtn" data-icon="keyboard" aria-label="Горячие клавиши" title="Горячие клавиши (?)"></button>
+      </div>
+      <div class="levelbox">
+        <label for="lvl">Character Level</label>
+        <div>
+          <button id="less" aria-label="Уменьшить уровень">−</button>
+          <input id="lvl" type="number" min="1" max="100" value="1" />
+          <button id="more" aria-label="Увеличить уровень">+</button>
+        </div>
+      </div>
+      <nav id="topics" aria-label="Направления развития"></nav>
+      <div class="sideBottom">
+        <button id="profileBtn" class="profilePill" title="Профили и сброс">
+          <span class="bar" style="gap: 7px; min-width: 0">
+            <i data-icon="users"></i>
+            <b id="profileName">Основной персонаж</b>
+          </span>
+          <small>Сменить</small>
+        </button>
+        <div class="saveLine">
+          <span id="saveTop" role="status"></span>
+          <button id="infoBtn" data-icon="info" aria-label="О сохранении"></button>
+        </div>
+        <button id="export" data-icon="download">Скачать прогресс</button>
+        <button id="importBtn" data-icon="upload">Загрузить прогресс</button>
+        <input hidden type="file" accept="application/json,.json" id="file" />
+      </div>
+    </aside>
+    <main>
+      <header id="hero">
+        <div class="kicker">
+          Ranger
+          <span>◆</span>
+          Deadeye
+        </div>
+        <h1>Ice Shot</h1>
+        <div class="overall">
+          <span>Campaign</span>
+          <b id="overall"></b>
+        </div>
+        <progress id="meter" aria-label="Пройдено шагов"></progress>
+      </header>
+      <div id="saveInfo" hidden class="note">
+        Уровень и отметки вводятся вручную и хранятся в этом браузере по профилям. Поддерживается загрузка
+        как новых (v2), так и старых (v1) JSON-файлов. Перед переносом папки нажми «Скачать прогресс».
+      </div>
+      <div id="notice" hidden role="status"></div>
+      <div id="milestoneBar" hidden role="status"></div>
+      <div id="camp" hidden>
+        <div class="acts" id="acts"></div>
+        <div class="board">
+          <section id="journey" class="surface">
+            <div id="actHead"></div>
+            <div id="objective"></div>
+            <details id="itinerary">
+              <summary>
+                <i data-icon="list"></i>
+                <span id="planTitle"></span>
+              </summary>
+              <div id="routeList"></div>
+            </details>
+            <details id="rewards">
+              <summary>
+                <i data-icon="reward"></i>
+                Постоянные награды
+                <span class="number" id="pointTotal"></span>
+              </summary>
+              <div id="rewardList"></div>
+            </details>
+          </section>
+          <section class="surface rail">
+            <div class="railHead">
+              <i data-icon="user"></i>
+              <h2>Персонаж</h2>
+              <span class="number" id="liveLvl"></span>
+            </div>
+            <div class="railAlerts" id="railAlerts"></div>
+            <div class="railActions">
+              <button class="lootShortcut" data-work="tools" data-icon="tools">Оценить вещь (Ctrl+C)</button>
+              <button class="lootShortcut" data-work="loot" data-icon="loot">Триаж лута</button>
+            </div>
+            <div id="quick"></div>
+          </section>
+        </div>
+        <div id="prep" class="tips"></div>
+      </div>
+      <div id="dock">
+        <div id="workspace">
+          <div class="tabline" id="phaseRow">
+            <span>Основная атака</span>
+            <select id="phase" aria-label="Основной навык">
+              <option value="auto">Автоматически</option>
+              <option value="light">Lightning Arrow</option>
+              <option value="ice">Ice Shot</option>
+            </select>
+            <span id="phaseHint"></span>
+          </div>
+
+          <section class="page" id="endgame" hidden>
+            <div class="label">00　/　После Ziggurat Refuge</div>
+            <h2>Endgame &amp; Atlas Progression</h2>
+            <div id="endgameBody"></div>
+          </section>
+
+          <section class="page" id="skills" hidden>
+            <div class="label">01　/　Активные навыки</div>
+            <h2>Выпал Uncut Skill Gem</h2>
+            <p class="guide">
+              Отметь свои навыки в <b>Skills</b>, затем выбери Level с выпавшего камня. После улучшения нажми
+              «Уже сделал».
+            </p>
+            <div id="begin">
+              <div id="pickGrid">
+                <div class="half">
+                  <b>Какой Level написан на камне?</b>
+                  <label class="todo smallGuide">
+                    <input type="checkbox" id="followGem" />
+                    Подбирать Level по уровню персонажа
+                  </label>
+                  <div class="stepstrip" id="pickLevels"></div>
+                  <div id="decision" aria-live="polite" class="focusBox"></div>
+                  <div id="skillReq"></div>
+                  <details>
+                    <summary>Куда нажимать в игре</summary>
+                    <ol>
+                      <li>В Inventory нажми правой кнопкой на <b>Uncut Skill Gem</b>.</li>
+                      <li>
+                        В Gemcutting выбери <b>Bow</b> для атак луком. Если нужен Frost Bomb, переключись на
+                        <b>Elemental</b> или найди его через поиск по всем умениям.
+                      </li>
+                      <li>
+                        Для нового навыка выбери его имя и подтверди создание. Для уже изученного выбери
+                        повышение уровня существующего камня. Не создавай дубликат.
+                      </li>
+                      <li>
+                        Нажми <b>G</b>. Поставь новый Skill Gem в свободную строку Skills и назначь на панель.
+                      </li>
+                    </ol>
+                  </details>
+                </div>
+                <div class="half">
+                  <div class="rbar">
+                    <b>Что уже есть в Skills (G)</b>
+                    <button class="minor" id="revertGem">Отменить</button>
+                  </div>
+                  <p class="sub">Укажи уровни без бонусов от вещей. Выбери «Нет», если ещё не получил навык.</p>
+                  <div id="known"></div>
+                </div>
+              </div>
+              <details>
+                <summary>План от Gem Level 1 до 15</summary>
+                <div class="sub">
+                  Один камень даёт одно действие. Пропускай уже выполненное. В Clearfell проверь сундук у
+                  Waypoint — там можно найти Uncut Skill Gem Level 1.
+                </div>
+                <table id="routeGems"></table>
+              </details>
+            </div>
+            <details id="swap">
+              <summary>Как перейти с Lightning Arrow на Ice Shot</summary>
+              <ol>
+                <li>
+                  Нужны <b>Character Level 14, 28 Dexterity и Uncut Skill Gem Level 5</b>. С уровня 14 режим
+                  «Автоматически» переключится, когда отметишь Ice Shot в Skill Gems.
+                </li>
+                <li>
+                  Первый Level 5 потрать на <b>Ice Shot</b>. В Skills (G) поставь его на место Lightning
+                  Arrow. Поддержки перенеси по таблице ниже.
+                </li>
+                <li>
+                  Поставь <b>Snipe</b> на отдельную кнопку. Если его ещё нет, вырежи из запасного Uncut Skill
+                  Gem Level 3–4. Следующий Level 5 отдай <b>Barrage</b>.
+                </li>
+                <li>
+                  Из Uncut Spirit Gem выбери <b>Herald of Ice</b> и активируй при наличии 30 Spirit.
+                </li>
+              </ol>
+              <table>
+                <tr>
+                  <td>Lightning Arrow → Ice Shot</td>
+                  <td>Перенеси Elemental Armament I. Вместо Innervate добавь Ice Bite I.</td>
+                </tr>
+                <tr>
+                  <td>Lightning Rod → Snipe</td>
+                  <td>
+                    Перенеси Concentrated Area и второй Elemental Armament I. Если копия одна, переставляй на
+                    боссе.
+                  </td>
+                </tr>
+              </table>
+              <button data-open="supports">Открыть Support Gems →</button>
+            </details>
+          </section>
+
+          <section class="page" id="supports" hidden>
+            <div class="label">02　/　Поддержки</div>
+            <h2>Выпал Uncut Support Gem</h2>
+            <p class="guide">
+              Нажми правой кнопкой на камень. В Gemcutting выбери навык и найди поддержку по имени. Вставь её
+              в маленькое гнездо этого навыка в Skills (G).
+            </p>
+            <div id="sEarly">
+              <div class="cols">
+                <div>
+                  <div class="focusBox" id="supNow"></div>
+                  <div id="sDone"></div>
+                </div>
+                <div>
+                  <h3>Первые камни · Tier 1</h3>
+                  <p class="sub">Номер в списке означает очерёдность получения. Достаточно Support Gem Level 1.</p>
+                  <div id="supportGuide"></div>
+                </div>
+              </div>
+              <p class="note">
+                Если Elemental Armament I один, для групп ставь его на Lightning Arrow, а перед боссом переноси
+                на Lightning Rod. Для двух красных поддержек нужно ≥ 10 Strength (Support Gem Capacity).
+              </p>
+            </div>
+            <div id="sIce">
+              <div class="cols">
+                <div>
+                  <b>Level выпавшего Uncut Support Gem</b>
+                  <div class="stepstrip" id="tierBar"></div>
+                  <div id="iceNext" class="focusBox"></div>
+                  <p>
+                    Отмечай выполненные цели, включая перенесённые камни. При замене I на II вынь I из того же
+                    гнезда. Бонусы одного семейства не складываются в одном навыке.
+                  </p>
+                </div>
+                <div>
+                  <b>Очередь для выбранного Level</b>
+                  <div id="linkList"></div>
+                </div>
+              </div>
+            </div>
+            <h3 id="setTitle">Ориентир по гнёздам для текущего этапа</h3>
+            <div id="modes" class="bar">
+              <button id="maps">Mapping</button>
+              <button id="boss">Bossing</button>
+            </div>
+            <p class="sub">Нажми на название камня для копирования в буфер обмена.</p>
+            <table id="gems"></table>
+            <p id="warn" class="note"></p>
+            <details id="socketAdvice">
+              <summary>Гнёзда, Quality и поздние улучшения</summary>
+              <p>
+                <b>Lesser Jeweller’s Orb:</b> сначала Snipe, затем Ice Shot.<br />
+                <b>Greater Jeweller’s Orb:</b> сначала Snipe, затем Ice Shot (под Fork / Freeze).<br />
+                <b>Perfect Jeweller’s Orb:</b> Snipe → Ice Shot → Herald of Ice.<br />
+                <b>Quality (20%):</b> Freezing Mark → Herald of Ice → Snipe → Ice Shot (+ Ghost Dance для Hybrid).
+              </p>
+            </details>
+          </section>
+
+          <section class="page" id="spiritPage" hidden>
+            <div class="label">03　/　Постоянные умения</div>
+            <h2>Выпал Uncut Spirit Gem</h2>
+            <div class="cols">
+              <div>
+                <div class="focusBox">
+                  <div class="tag">Первый выбор для Ice Shot</div>
+                  <h3>Herald of Ice</h3>
+                  Uncut Spirit Gem Level 4 · Character Level 10 · 13 Dexterity · 13 Intelligence · 30 Spirit
+                </div>
+                <p>
+                  В Act 1 победи The King in the Mists в Freythorn (Gembloom Skull → +30 Spirit). В Act 3
+                  забери +30 Spirit у Ignagduk (The Azak Bog). В Act 5 забери +40 Spirit в Blighted Crypt
+                  (итого 100 Spirit без вещей).
+                </p>
+                <h3>Дальше по мере роста Spirit</h3>
+                <table>
+                  <tr><td>60</td><td>Herald of Ice + Combat Frenzy (Lv 26, Gem 8).</td></tr>
+                  <tr><td>90</td><td>Добавь Wind Dancer для Evasion.</td></tr>
+                  <tr><td>120</td><td>Попробуй Herald of Ice + Combat Frenzy + Mirage Archer (60 Spirit).</td></tr>
+                  <tr><td>Hybrid</td><td>Выдели 30 Spirit под Ghost Dance (Quality 20%).</td></tr>
+                </table>
+              </div>
+              <div>
+                <h3>Калькулятор Spirit</h3>
+                <div class="bar">
+                  <label for="spirit">Доступно</label>
+                  <input id="spirit" min="0" max="999" type="number" value="30" />
+                  <span id="balance" aria-live="polite"></span>
+                </div>
+                <div id="spells"></div>
+                <small>
+                  Базовая стоимость без модификаторов. Награды Campaign дают 30 → 60 → 100 Spirit; остальное —
+                  с Amulet / Body Armour.
+                </small>
+              </div>
+            </div>
+          </section>
+
+          <section class="page" id="weapon" hidden>
+            <div class="label">05　/　<span class="gearLvl"></span></div>
+            <h2>Bow &amp; Quiver</h2>
+            <div id="weaponBody"></div>
+            <button class="lootShortcut" data-work="loot" data-icon="loot">Что делать со старым Bow или Quiver</button>
+          </section>
+
+          <section class="page" id="armour" hidden>
+            <div class="label">06　/　<span class="gearLvl"></span></div>
+            <h2>Armour &amp; Jewellery</h2>
+            <div id="armourBody"></div>
+            <button class="lootShortcut" data-work="loot" data-icon="loot">Что делать со снятой экипировкой</button>
+          </section>
+
+          <section class="page" id="flasks" hidden>
+            <div class="label">07　/　<span class="gearLvl"></span></div>
+            <h2>Flasks &amp; Charms</h2>
+            <div id="flasksBody"></div>
+            <button class="lootShortcut" data-work="loot" data-icon="loot">Что делать со старым Flask</button>
+          </section>
+
+          <section class="page" id="craft" hidden>
+            <div class="label">08　/　Усиление экипировки</div>
+            <h2>Крафт, Руны и Anoints</h2>
+            <div id="craftBody"></div>
+          </section>
+
+          <section class="page" id="loot" hidden>
+            <div class="label">09　/　Сортировка предметов</div>
+            <h2>Что делать с выпавшими вещами</h2>
+            <div class="calcCard" style="margin-bottom: 14px">
+              <div class="rbar">
+                <h3>Мгновенный авто-триаж (Ctrl+C → Ctrl+V из PoE 2)</h3>
+                <button type="button" class="smallbtn" id="clearLootPaste">Очистить</button>
+              </div>
+              <textarea
+                id="lootPaste"
+                rows="4"
+                placeholder="Наведи на любой предмет в игре, нажми Ctrl+C и вставь сюда Ctrl+V — получишь мгновенный вердикт (Equip / Salvage / Disenchant / Sell)"
+              ></textarea>
+              <div id="lootVerdict" aria-live="polite"></div>
+            </div>
+            <p class="guide">Или проверь правила вручную сверху вниз:</p>
+            <ol class="lootRules">
+              <li>
+                <h3>Улучшает билд или пригодится скоро → Equip / Stash</h3>
+                <p>
+                  Для Bow сравни DPS/Avg Hit. Для Boots сначала проверь Movement Speed. Запасные Rings сохрани
+                  под Resistances.
+                </p>
+              </li>
+              <li>
+                <h3>Unique или сильная вещь для другого билда → Stash / Trade</h3>
+                <p>
+                  Проверь цену на Trade Market. Дешёвый Unique с Socket/Quality разбери на Salvage Bench, без
+                  них — Disenchant (Chance Shard).
+                </p>
+              </li>
+              <li>
+                <h3>Ненужная вещь с Socket или Quality → Salvage Bench</h3>
+                <p>
+                  За Socket → Artificer’s Shard (10 = Artificer’s Orb). За Quality → Whetstone / Scrap /
+                  Bauble. Руны сгорают.
+                </p>
+              </li>
+              <li>
+                <h3>Бесполезный Rare без Socket и Quality → Disenchant</h3>
+                <p>
+                  Rare даёт 1 Regal Shard (с 6 явными модами — 2). Синий Magic продавай за Gold или Disenchant
+                  ради Transmutation Shard.
+                </p>
+              </li>
+              <li>
+                <h3>Остальной мусор → Sell / оставь на земле</h3>
+                <p>Белые Normal подбирай только под конкретный крафт (Essences / актуальные базы луков).</p>
+              </li>
+            </ol>
+            <details>
+              <summary>Куда нажать в Act 1 (Sell, Disenchant, Salvage Bench)</summary>
+              <ul>
+                <li><b>Sell:</b> Renly → Sell Items.</li>
+                <li><b>Disenchant:</b> Una в Clearfell Encampment → Disenchant Items.</li>
+                <li>
+                  <b>Salvage Bench:</b> задание Finding the Forge у Renly → забери Smithing Tools в Ogham
+                  Village.
+                </li>
+              </ul>
+            </details>
+          </section>
+
+          <section class="page" id="tools" hidden>
+            <div class="label">10　/　Умный анализ экипировки</div>
+            <h2>Умный оценщик вещей, Калькуляторы и Regex</h2>
+            <div id="toolsBody"></div>
+          </section>
+
+          <section class="page" id="combat" hidden>
+            <div class="label">11　/　Бой</div>
+            <h2 id="combatTitle"></h2>
+            <h3>Обычные группы</h3>
+            <p id="clear"></p>
+            <div class="focusBox">
+              <div class="label">Boss rotation</div>
+              <div id="rotation"></div>
+            </div>
+            <p id="fightTip"></p>
+            <div id="rangeBlock">
+              <label for="dist" class="sub">Где стреляешь по боссу?　</label>
+              <select id="dist">
+                <option value="far">Дальше 7 м (Far Shot)</option>
+                <option value="near">В упор (Point Blank)</option>
+                <option value="mix">Дистанция меняется</option>
+              </select>
+              <div class="note" id="choice"></div>
+            </div>
+            <div class="snipeBox">
+              <div class="rbar">
+                <h3 style="margin: 0">Тренажёр тайминга Snipe</h3>
+                <select id="snipeMode" aria-label="Режим окна Snipe">
+                  <option value="base">Обычный Snipe</option>
+                  <option value="wo1">Window of Opportunity I</option>
+                  <option value="wo2">Window of Opportunity II</option>
+                </select>
+              </div>
+              <p class="smallGuide" style="margin: 6px 0 0">
+                В игре ориентируйся на яркую вспышку на тетиве и характерный звон. Потренируйся здесь: зажми
+                кнопку и отпусти в зелёной зоне!
+              </p>
+              <div class="snipeTrack">
+                <div class="snipeZone" id="snipeZone"></div>
+                <div class="snipeCursor" id="snipeCursor"></div>
+              </div>
+              <div class="bar">
+                <button type="button" class="primary" id="snipeHoldBtn">Зажми и отпусти (Snipe)</button>
+                <span id="snipeFeedback" class="smallGuide" aria-live="polite"></span>
+              </div>
+            </div>
+            <details>
+              <summary>Если бой затягивается или ты часто погибаешь</summary>
+              <table id="help"></table>
+            </details>
+          </section>
+
+          <section id="atlas" hidden>
+            <div id="atlasBody">
+              <div class="rbar" id="atop">
+                <h2>Куда вложить очко</h2>
+                <div class="bar">
+                  <button id="basic">Ranger · 123</button>
+                  <button id="ascend">Deadeye · 8</button>
+                </div>
+              </div>
+              <p class="desc" id="pointhelp"></p>
+              <div class="rbar">
+                <div class="bar">
+                  <label for="stepnum">Шаг</label>
+                  <input type="number" min="1" max="123" id="stepnum" />
+                  <span id="stepmax"></span>
+                </div>
+                <div class="bar">
+                  <span class="desc" id="doneCount"></span>
+                  <button id="resume" class="smallbtn">К следующему очку</button>
+                </div>
+              </div>
+              <progress id="roadProgress" value="0" max="123"></progress>
+              <div class="pGrid">
+                <div class="rmap">
+                  <div class="treeToolbar">
+                    <b class="label" id="region" style="margin: 0"></b>
+                    <div class="bar">
+                      <button id="zoomIn" data-icon="zoomIn" title="Приблизить" aria-label="Приблизить"></button>
+                      <button id="zoomOut" data-icon="zoomOut" title="Отдалить" aria-label="Отдалить"></button>
+                      <button id="centerNode" data-icon="center" title="Центрировать на шаге">Центр</button>
+                      <button id="zoom" aria-label="Переключить масштаб">Общий вид</button>
+                      <button id="showFrom">К исходному</button>
+                    </div>
+                  </div>
+                  <div class="treeStage">
+                    <svg id="plot" viewBox="0 0 620 440" role="img" aria-label="Интерактивная схема пассивных умений"></svg>
+                    <div id="treeTooltip" class="treeTooltip" hidden></div>
+                  </div>
+                  <div class="desc" style="margin-top: 6px">
+                    <span class="gold">● Куда нажать</span>
+                    　<span class="blue">◎ Откуда идти</span>
+                    　<span class="teal">● Взято</span>
+                    　<span>○ Дальше</span>
+                  </div>
+                  <div class="pathTip" id="guideHint"></div>
+                </div>
+                <div aria-live="polite">
+                  <div id="pathCat" class="label"></div>
+                  <h3 id="pathName"></h3>
+                  <div class="bar">
+                    <span class="desc" id="pathEn"></span>
+                    <button class="smallbtn" id="copyNode" type="button">Copy name</button>
+                  </div>
+                  <div id="move" class="move"></div>
+                  <div class="box" id="bonus"></div>
+                  <div class="stat" id="attr"></div>
+                  <div id="advice" class="muted"></div>
+                  <div class="nextbar">
+                    <button id="backStep" aria-label="Предыдущий шаг">←</button>
+                    <button id="takeStep" class="go">Взял →</button>
+                    <button id="fwdStep" aria-label="Следующий шаг">→</button>
+                  </div>
+                  <div class="rbar">
+                    <div class="bar">
+                      <button class="smallbtn" id="toggleSingleStep" hidden>Взять только этот</button>
+                      <button class="smallbtn" id="undoStep">Отменить</button>
+                    </div>
+                    <span class="desc" id="stepSaved"></span>
+                  </div>
+                </div>
+              </div>
+
+              <details id="treeSummaryWrap" open>
+                <summary>Суммарные статы дерева (взято сейчас vs финал 123+8)</summary>
+                <div id="treeSummary"></div>
+              </details>
+
+              <div class="menu">
+                <select class="navstep" id="groups" aria-label="Перейти к группе шагов"></select>
+                <details id="listWrap">
+                  <summary>Все шаги и поиск по названию / бонусу</summary>
+                  <input
+                    class="search"
+                    id="findStep"
+                    placeholder="Например, Harness the Elements, Quiver, Freeze или 19"
+                  />
+                  <div class="rlist" id="allSteps"></div>
+                </details>
+                <details>
+                  <summary>С чего начать, нелинейная прокачка и версия дерева</summary>
+                  <p>
+                    На ПК нажми <b>P</b> и найди портрет Ranger. Колёсико мыши и перетаскивание свободно
+                    двигают карту. На любом узле <b>Attribute</b> можно переопределить выбор +5 Str / Dex / Int
+                    — калькулятор атрибутов сразу обновится. Если взял узел не по порядку, используй кнопку
+                    «Взять только №…» или «Снять №…».
+                  </p>
+                  <p>
+                    В основе —
+                    <a
+                      href="https://github.com/grindinggear/poe2-skilltree-export/tree/73854d1d3484e99dac5a4f82f3b6e0ab9ee45c18"
+                      target="_blank"
+                      rel="noopener"
+                    >
+                      экспорт GGG 1.0.0 preview
+                    </a>
+                    и
+                    <a href="https://poe2db.tw/us/passive-skill-tree/" target="_blank" rel="noopener">PoE2DB 1.0</a>.
+                  </p>
+                </details>
+              </div>
+            </div>
+          </section>
+
+          <details id="oldchecks" hidden>
+            <summary>Отметки этапа</summary>
+            <div id="checks"></div>
+          </details>
+        </div>
+      </div>
+
+      <!-- Workspace Drawer (opens over Campaign) -->
+      <dialog id="drawer" aria-label="Развитие персонажа">
+        <div class="drawerHead">
+          <select aria-label="Раздел" id="inlinePanel"></select>
+          <button id="toRoute" data-icon="close">К маршруту</button>
+        </div>
+      </dialog>
+
+      <!-- Command Palette (Ctrl+K / /) -->
+      <dialog id="cmdDialog" aria-label="Глобальный поиск">
+        <div class="cmdHead">
+          <i data-icon="search"></i>
+          <input id="cmdInput" placeholder="Поиск: зона, босс, камень, пассивка, Charm, Endgame…" autocomplete="off" />
+          <span class="kbd">Esc</span>
+        </div>
+        <div id="cmdResults"></div>
+      </dialog>
+
+      <!-- Profiles & Reset Dialog -->
+      <dialog id="profileDialog" class="modalDialog" aria-label="Профили персонажей">
+        <div class="drawerHead">
+          <b>Профили персонажей</b>
+          <button id="closeProfiles" data-icon="close">Закрыть</button>
+        </div>
+        <div class="modalBody">
+          <div id="profileList"></div>
+          <h3>Создать новый профиль</h3>
+          <div class="bar" style="margin-bottom: 12px">
+            <input id="newProfileName" placeholder="Например, SSF Старт или Лига 1.0" style="flex: 1" />
+            <button type="button" class="primary" id="addProfileBtn" data-icon="plus">Создать</button>
+          </div>
+          <h3>Переименовать или сбросить текущий</h3>
+          <div class="bar">
+            <input id="renameInput" style="flex: 1" />
+            <button type="button" id="renameBtn">Сохранить имя</button>
+            <button type="button" class="dangerBtn" id="resetProfileBtn" data-icon="reset">Сбросить прогресс</button>
+          </div>
+        </div>
+      </dialog>
+
+      <!-- Keyboard Shortcuts Dialog -->
+      <dialog id="keysDialog" class="modalDialog" aria-label="Горячие клавиши">
+        <div class="drawerHead">
+          <b>Горячие клавиши</b>
+          <button id="closeKeys" data-icon="close">Закрыть</button>
+        </div>
+        <div class="modalBody">
+          <table>
+            <tbody>
+              <tr><td><span class="kbd">Ctrl+K</span> или <span class="kbd">/</span></td><td>Глобальный поиск по всему гайду</td></tr>
+              <tr><td><span class="kbd">1</span> – <span class="kbd">6</span></td><td>Быстрое переключение Act 1–6 (на вкладке Campaign)</td></tr>
+              <tr><td><span class="kbd">←</span> / <span class="kbd">→</span></td><td>Предыдущий / следующий шаг в дереве Passives</td></tr>
+              <tr><td><span class="kbd">Enter</span> / <span class="kbd">Space</span></td><td>Отметить текущий узел Passives и перейти дальше</td></tr>
+              <tr><td><span class="kbd">?</span></td><td>Открыть эту справку по клавишам</td></tr>
+              <tr><td><span class="kbd">Esc</span></td><td>Закрыть окно, поиск или боковое меню</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </dialog>
+
+      <div id="copyMsg" role="status"></div>
+      <footer>
+        <span id="saved" class="sub"></span>
+        <details>
+          <summary>Источники и версия · 2.0 (PoE 2 1.0)</summary>
+          <p>
+            Игровые названия даны для английского клиента PoE 2 1.0. Работает полностью автономно без сервера
+            и интернета.
+          </p>
+          <a href="https://mobalytics.gg/poe-2/profile/fubgun/builds/0-5-ice-shot-deadeye-leveling-guide" target="_blank" rel="noopener">Fubgun · Act 1 и Passive Tree</a>
+          　·　
+          <a href="https://mobalytics.gg/poe-2/builds/ice-shot-deadeye" target="_blank" rel="noopener">Endgame · три варианта</a>
+          　·　
+          <a href="https://poe2db.tw/us/Ice_Shot" target="_blank" rel="noopener">PoE2DB · Ice Shot</a>
+          　·　
+          <a href="https://poe2db.tw/us/passive-skill-tree/" target="_blank" rel="noopener">PoE2DB · Tree 1.0</a>
+          　·　
+          <a href="https://pathofexile.gg/campaign/" target="_blank" rel="noopener">Campaign 1.0</a>
+        </details>
+      </footer>
+    </main>
+  </body>
+</html>
